@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Math Advent Calendar</title>
+<style>
+body {
+    background: #e4f2ff;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+h1 {
+    margin-top: 20px;
+    color: #b40000;
+    font-size: 40px;
+}
+
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 15px;
+    padding: 30px;
+    max-width: 700px;
+    margin: auto;
+}
+
+.day {
+    position: relative;
+    background: #fff;
+    border-radius: 8px;
+    padding: 0;
+    cursor: pointer;
+    box-shadow: 0 0 6px rgba(0,0,0,0.2);
+    transition: 0.2s;
+    overflow: hidden;
+}
+
+.day img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.day.locked {
+    filter: grayscale(100%);
+    cursor: not-allowed;
+}
+
+.day:hover:not(.locked) {
+    transform: scale(1.05);
+}
+
+/* Star overlay (top-right) */
+.day .star {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 25px;
+    height: 25px;
+    background: url('img/star.png') no-repeat center center;
+    background-size: contain;
+    display: none;
+}
+
+/* Show star when solved */
+.day.solved .star {
+    display: block;
+}
+
+/* Small day number (bottom-right) */
+.day-label {
+    position: absolute;
+    bottom: 5px;
+    right: 5px;
+    background: rgba(255, 255, 255, 0.8);
+    color: #b40000;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 2px 5px;
+    border-radius: 3px;
+    pointer-events: none;
+}
+
+#popup {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.4);
+    display: none;
+    z-index: 10;
+    text-align: center;
+    width: 300px;
+}
+
+#popup button {
+    margin-top: 10px;
+    padding: 8px 20px;
+    font-size: 16px;
+}
+
+#resultMessage {
+    font-weight: bold;
+    margin-top: 10px;
+}
+</style>
+</head>
+<body>
+
+<h1>🎄 Math Advent Calendar 🎁</h1>
+
+<div class="calendar" id="calendar"></div>
+
+<div id="popup">
+    <div id="equation"></div>
+    <br>
+    <input type="number" id="answerInput" placeholder="Your answer">
+    <br><br>
+    <button onclick="checkAnswer()">Check</button>
+    <button onclick="closePopup()">Close</button>
+    <div id="resultMessage"></div>
+</div>
+
+<script>
+const equations = {
+    1: { type: "equation", eq: "5x - 85 + 7/5 = x - 6/3", answer: 16.4 },
+    2: { type: "equation", eq: "3(x + 4) - 7 = 2x + 11", answer: 6 },
+    3: { type: "equation", eq: "12x - 9 = 3(4x + 5)", answer: -2.25 },
+    4: { type: "equation", eq: "4(x - 2) + 3x = 3(x + 5)", answer: 7 },
+    5: { 
+        type: "graph", 
+        img: "img/graph1.png", 
+        question: "Find the x-intercept of the function", 
+        answer: 3 
+    },
+    6: { type: "equation", eq: "7x + 14 = 3x + 46", answer: 8 },
+    7: { type: "equation", eq: "(5x - 3)/2 = (3x + 9)/3", answer: 7.5 },
+    8: { type: "equation", eq: "9(x - 1) = 6x + 12", answer: 7 },
+    9: { type: "equation", eq: "2(x + 5) - (x - 7) = 3x - 3", answer: 9 },
+    10:{ type: "equation", eq: "3/4 x + 9 = 2x - 3", answer: 8 },
+    11:{ type: "equation", eq: "6(x - 2) = 3(2x + 1)", answer: -4 },
+    12:{ type: "equation", eq: "(8x + 12)/4 = 3x - 6", answer: 9 },
+    13:{ type: "equation", eq: "10x - 15 = 5(x + 3)", answer: 6 },
+    14:{ type: "equation", eq: "14 - 3(x - 2) = 2x + 1", answer: 3 },
+    15:{ type: "equation", eq: "4x + 20 = 3(x + 10)", answer: 10 },
+    16:{ type: "equation", eq: "(x/2) + 7 = (3x/4) - 5", answer: 48 },
+    17:{ type: "equation", eq: "5(x + 4) - 2x = 3(x - 6)", answer: -18 },
+    18:{ type: "equation", eq: "3(x/3 + 2) = x + 1", answer: -3 },
+    19:{ type: "equation", eq: "2(x - 10) = 3(x - 6)", answer: -2 },
+    20:{ type: "equation", eq: "(7x - 21)/3 = 2x + 1", answer: -6 },
+    21:{ type: "equation", eq: "9x + 8 = 4x + 33", answer: 5 },
+    22:{ type: "equation", eq: "(5x + 10)/2 = 4x - 3", answer: 8 },
+    23:{ type: "equation", eq: "6 - (x/3) = 2x + 9", answer: -3 },
+    24:{ type: "equation", eq: "4(x - 3) + 2x = 3(x + 6)", answer: 12 }
+};
+
+// Images for each day
+const images = {};
+for (let i = 1; i <= 24; i++) {
+    images[i] = `img/day${i}.png`; // Replace with your own images
+}
+
+const today = new Date().getDate();
+const calendar = document.getElementById("calendar");
+let currentDay = null;
+
+// Load solved days from localStorage
+let solvedDays = JSON.parse(localStorage.getItem('solvedDays')) || [];
+
+// Create calendar doors
+for (let day = 1; day <= 24; day++) {
+    const div = document.createElement("div");
+    div.className = "day";
+
+    // Image
+    const img = document.createElement("img");
+    img.src = images[day];
+    img.alt = "Day " + day;
+    div.appendChild(img);
+
+    // Star
+    const star = document.createElement("div");
+    star.className = "star";
+    div.appendChild(star);
+
+    // Small day number
+    const label = document.createElement("div");
+    label.className = "day-label";
+    label.textContent = day;
+    div.appendChild(label);
+
+    if (day > today) {
+        div.classList.add("locked");
+    } else {
+        div.onclick = () => openPopup(day);
+    }
+
+    // If solved before, show star
+    if (solvedDays.includes(day)) {
+        div.classList.add("solved");
+    }
+
+    calendar.appendChild(div);
+}
+
+function openPopup(day) {
+    currentDay = day;
+    const dayData = equations[day];
+    const popup = document.getElementById("popup");
+    const eqDiv = document.getElementById("equation");
+    const answerInput = document.getElementById("answerInput");
+    
+    answerInput.value = "";
+    document.getElementById("resultMessage").textContent = "";
+
+    if(dayData.type === "equation") {
+        eqDiv.innerHTML = dayData.eq;
+    } else if(dayData.type === "graph") {
+        eqDiv.innerHTML = `<img src="${dayData.img}" alt="Graph" style="width:100%; height:auto;"><br>${dayData.question}`;
+    }
+
+    popup.style.display = "block";
+}
+
+function closePopup() {
+    document.getElementById("popup").style.display = "none";
+}
+
+function checkAnswer() {
+    const userAnswer = Number(document.getElementById("answerInput").value);
+    const correct = equations[currentDay].answer;
+    const resultDiv = document.getElementById("resultMessage");
+
+    if (userAnswer === correct) {
+        resultDiv.style.color = "green";
+        resultDiv.textContent = "✔ Correct!";
+
+        const dayDiv = calendar.children[currentDay - 1];
+        dayDiv.classList.add("solved");
+
+        // Save to localStorage
+        if (!solvedDays.includes(currentDay)) {
+            solvedDays.push(currentDay);
+            localStorage.setItem('solvedDays', JSON.stringify(solvedDays));
+        }
+    } else {
+        resultDiv.style.color = "red";
+        resultDiv.textContent = "✘ Incorrect. Try again!";
+    }
+}
+</script>
+</body>
+</html>
